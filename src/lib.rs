@@ -1,5 +1,6 @@
 mod hub;
 mod protocol;
+mod store;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -18,11 +19,12 @@ use tokio::sync::mpsc;
 use hub::Command;
 use protocol::{Join, error};
 
-pub fn router() -> Router {
-    Router::new()
+pub fn router(database: impl AsRef<std::path::Path>) -> Result<Router, Box<dyn std::error::Error>> {
+    let store = store::Store::open(database)?;
+    Ok(Router::new()
         .route("/healthz", get(|| async { "ok\n" }))
         .route("/ws", get(upgrade))
-        .with_state(hub::start())
+        .with_state(hub::start(store)?))
 }
 
 async fn upgrade(

@@ -4,6 +4,7 @@ use axum::extract::ws::Utf8Bytes;
 use tokio::sync::mpsc;
 
 use crate::protocol::{Event, Input, Join, error};
+use crate::store::Store;
 
 type Outbox = mpsc::Sender<Utf8Bytes>;
 
@@ -19,28 +20,39 @@ struct Peer {
     outbox: Outbox,
 }
 
-#[derive(Default)]
 struct Hub {
+    store: Store,
     peers: BTreeMap<u64, Peer>,
     dropped: Vec<u64>,
 }
 
-pub fn start() -> mpsc::Sender<Command> {
+pub fn start(store: Store) -> std::io::Result<mpsc::Sender<Command>> {
     let (tx, mut rx) = mpsc::channel(256);
-    tokio::spawn(async move {
-        let mut hub = Hub::default();
-        while let Some(command) = rx.recv().await {
-            hub.handle(command);
-        }
-    });
-    tx
+    // The thread owns the connection. No SQLite calls run on the async executor.
+    std::thread::Builder::new()
+        .name("room-hub".into())
+        .spawn(move || {
+            let mut hub = Hub {
+                store,
+                peers: BTreeMap::new(),
+                dropped: Vec::new(),
+            };
+            while let Some(command) = rx.blocking_recv() {
+                hub.handle(command);
+            }
+        })?;
+    Ok(tx)
 }
 
 impl Hub {
     fn handle(&mut self, command: Command) {
         match command {
             Command::Join(id, join, outbox) => self.join(id, join, outbox),
-            Command::Input(id, Input::Say { text }) => self.say(id, text.trim()),
+            Command::Input(id, input) => {
+                if let Err(err) = self.input(id, input) {
+                    self.reply(id, storage_error(err));
+                }
+            }
             Command::Leave(id) => self.dropped.push(id),
         }
 
@@ -67,7 +79,15 @@ impl Hub {
             let _ = outbox.try_send(error("name_taken", "That name is in use in this room."));
             return;
         }
+        let history = match self.store.page(&room, i64::MAX) {
+            Ok(page) => page,
+            Err(err) => {
+                let _ = outbox.try_send(storage_error(err));
+                return;
+            }
+        };
         let welcome = Event::Welcome {
+            history,
             room: &room,
             name: &name,
         };
@@ -84,26 +104,32 @@ impl Hub {
         }
     }
 
-    fn say(&mut self, id: u64, text: &str) {
+    fn input(&mut self, id: u64, input: Input) -> rusqlite::Result<()> {
         let Some(peer) = self.peers.get(&id) else {
-            return;
+            return Ok(());
         };
-        if text.is_empty() || text.chars().count() > 2000 {
-            if peer
-                .outbox
-                .try_send(error("bad_text", "Send 1–2000 characters."))
-                .is_err()
-            {
-                self.dropped.push(id);
+        match input {
+            Input::Say { text } => {
+                let text = text.trim();
+                if text.is_empty() || text.chars().count() > 2000 {
+                    self.reply(id, error("bad_text", "Send 1–2000 characters."));
+                    return Ok(());
+                }
+                let post = self.store.append(&peer.room, &peer.name, text)?;
+                self.broadcast(&peer.room.clone(), Event::Message { post }.encode());
             }
-            return;
+            Input::History { before } => {
+                let page = self.store.page(&peer.room, before)?;
+                self.reply(id, Event::History { page }.encode());
+            }
         }
-        let body = Event::Message {
-            name: &peer.name,
-            text,
+        Ok(())
+    }
+
+    fn reply(&mut self, id: u64, body: Utf8Bytes) {
+        if self.peers[&id].outbox.try_send(body).is_err() {
+            self.dropped.push(id);
         }
-        .encode();
-        self.broadcast(&peer.room.clone(), body);
     }
 
     fn presence(&mut self, room: &str) {
@@ -124,4 +150,9 @@ impl Hub {
             }
         }
     }
+}
+
+fn storage_error(err: rusqlite::Error) -> Utf8Bytes {
+    tracing::error!(%err, "history unavailable");
+    error("storage", "Could not access room history.")
 }

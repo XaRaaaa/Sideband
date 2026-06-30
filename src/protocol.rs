@@ -1,3 +1,4 @@
+use crate::store::{Page, Post};
 use axum::extract::ws::Utf8Bytes;
 use serde::{Deserialize, Serialize};
 
@@ -33,6 +34,7 @@ impl Join {
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Input {
     Say { text: String },
+    History { before: i64 },
 }
 
 #[derive(Serialize)]
@@ -41,13 +43,18 @@ pub enum Event<'a> {
     Welcome {
         room: &'a str,
         name: &'a str,
+        history: Page,
+    },
+    History {
+        #[serde(flatten)]
+        page: Page,
     },
     Presence {
         names: Vec<&'a str>,
     },
     Message {
-        name: &'a str,
-        text: &'a str,
+        #[serde(flatten)]
+        post: Post,
     },
     Error {
         code: &'static str,

@@ -13,7 +13,7 @@ type Client = WebSocketStream<MaybeTlsStream<TcpStream>>;
 async fn serve() -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
-    tokio::spawn(axum::serve(listener, sideband::router()).into_future());
+    tokio::spawn(axum::serve(listener, sideband::router(":memory:").unwrap()).into_future());
     addr
 }
 
@@ -101,4 +101,39 @@ async fn reject_bad_input_and_keep_the_socket_usable() {
     }
     say(&mut client, "ok").await;
     assert_eq!(next(&mut client, "message").await["text"], "ok");
+}
+
+#[tokio::test]
+async fn join_and_publish_race_never_loses_or_repeats_a_post() {
+    let addr = serve().await;
+    let mut author = join(addr, "Kit", "general").await;
+    let (mut reader, _) = tokio::join!(
+        open(addr, "Sam", "general"),
+        say(&mut author, "during join"),
+    );
+    let welcome = next(&mut reader, "welcome").await;
+    next(&mut reader, "presence").await;
+    say(&mut author, "after join").await;
+
+    let history = welcome["history"]["posts"].as_array().unwrap();
+    let first = if history.is_empty() {
+        next(&mut reader, "message").await
+    } else {
+        assert_eq!(history.len(), 1);
+        history[0].clone()
+    };
+    assert_eq!(first["text"], "during join");
+    let second = next(&mut reader, "message").await;
+    assert_eq!(second["text"], "after join");
+    assert!(second["id"].as_i64() > first["id"].as_i64());
+
+    let request = json!({"type":"history", "before":second["id"]});
+    reader
+        .send(Message::text(request.to_string()))
+        .await
+        .unwrap();
+    let page = next(&mut reader, "history").await;
+    assert_eq!(page["posts"][0]["id"], first["id"]);
+    assert_eq!(page["posts"].as_array().unwrap().len(), 1);
+    assert_eq!(page["more"], false);
 }

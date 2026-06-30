@@ -20,3 +20,9 @@ accounts or private rooms.
 
 Set `SIDEBAND_ADDR` to change the listening address. Run `cargo test` to exercise
 the WebSocket protocol on ephemeral loopback ports.
+
+The welcome includes the last 50 messages in `history.posts`, oldest first.
+If `history.more` is true, send `{"type":"history","before":42}` with your oldest
+message ID. The cursor is exclusive. Sideband keeps the latest 1,000 messages per
+room in `sideband.db`. Change the path with `SIDEBAND_DB` or use `:memory:` for
+a disposable session.

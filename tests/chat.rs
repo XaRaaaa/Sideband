@@ -137,3 +137,54 @@ async fn join_and_publish_race_never_loses_or_repeats_a_post() {
     assert_eq!(page["posts"].as_array().unwrap().len(), 1);
     assert_eq!(page["more"], false);
 }
+
+#[tokio::test]
+async fn room_watchers_get_counts_but_no_cross_room_content() {
+    let addr = serve().await;
+    let mut watcher = join(addr, "watcher", "general").await;
+    watcher
+        .send(Message::text(r#"{"type":"watch_rooms"}"#))
+        .await
+        .unwrap();
+    assert_eq!(next(&mut watcher, "rooms").await["rooms"]["general"], 1);
+    let mut bee = join(addr, "bee", "hive").await;
+    assert_eq!(next(&mut watcher, "rooms").await["rooms"]["hive"], 1);
+    bee.send(Message::text(r#"{"type":"typing"}"#))
+        .await
+        .unwrap();
+    say(&mut bee, "in the hive").await;
+    next(&mut bee, "message").await;
+    bee.close(None).await.unwrap();
+    assert_eq!(next(&mut watcher, "rooms").await["rooms"]["hive"], 0);
+}
+
+#[tokio::test]
+async fn typing_is_transient_and_search_is_literal_and_local() {
+    let addr = serve().await;
+    let mut speaker = join(addr, "Fox", "one").await;
+    let mut listener = join(addr, "Owl", "one").await;
+    next(&mut speaker, "presence").await;
+    speaker
+        .send(Message::text(r#"{"type":"typing"}"#))
+        .await
+        .unwrap();
+    assert_eq!(next(&mut listener, "typing").await["name"], "Fox");
+    for text in ["100% Rust", "rust", "50% rust"] {
+        say(&mut speaker, text).await;
+        next(&mut speaker, "message").await;
+        next(&mut listener, "message").await;
+    }
+    let mut other = join(addr, "Fox", "two").await;
+    say(&mut other, "20% Rust").await;
+    next(&mut other, "message").await;
+    listener
+        .send(Message::text(r#"{"type":"search","query":"% rust"}"#))
+        .await
+        .unwrap();
+    let results = next(&mut listener, "results").await;
+    assert_eq!(results["posts"].as_array().unwrap().len(), 2);
+    assert_eq!(results["posts"][0]["text"], "50% rust");
+    assert_eq!(results["posts"][1]["text"], "100% Rust");
+    say(&mut speaker, "end").await;
+    next(&mut speaker, "message").await;
+}

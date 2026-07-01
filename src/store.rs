@@ -69,6 +69,24 @@ impl Store {
         Ok(post)
     }
 
+    pub fn rooms(&self) -> Result<Vec<String>> {
+        self.0
+            .prepare("SELECT DISTINCT room FROM posts")?
+            .query_map([], |row| row.get(0))?
+            .collect()
+    }
+
+    pub fn search(&self, room: &str, query: &str) -> Result<Vec<Post>> {
+        self.0
+            .prepare_cached(
+                "SELECT id, sent_at, name, text FROM posts
+             WHERE room = ?1 AND instr(lower(text), lower(?2)) > 0
+             ORDER BY id DESC LIMIT 25",
+            )?
+            .query_map([room, query], Post::read)?
+            .collect()
+    }
+
     pub fn page(&self, room: &str, before: i64) -> Result<Page> {
         let mut stmt = self.0.prepare_cached(
             "SELECT id, sent_at, name, text FROM posts

@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use crate::store::{Page, Post};
 use axum::extract::ws::Utf8Bytes;
 use serde::{Deserialize, Serialize};
@@ -35,6 +37,9 @@ impl Join {
 pub enum Input {
     Say { text: String },
     History { before: i64 },
+    WatchRooms,
+    Typing,
+    Search { query: String },
 }
 
 #[derive(Serialize)]
@@ -55,6 +60,16 @@ pub enum Event<'a> {
     Message {
         #[serde(flatten)]
         post: Post,
+    },
+    Rooms {
+        rooms: &'a BTreeMap<String, usize>,
+    },
+    Typing {
+        name: &'a str,
+    },
+    Results {
+        query: &'a str,
+        posts: Vec<Post>,
     },
     Error {
         code: &'static str,

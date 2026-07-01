@@ -6,6 +6,8 @@ use tokio::sync::mpsc;
 use crate::protocol::{Event, Input, Join, error};
 use crate::store::Store;
 
+const MAX_ROOMS: usize = 128;
+
 type Outbox = mpsc::Sender<Utf8Bytes>;
 
 pub enum Command {
@@ -18,25 +20,23 @@ struct Peer {
     room: String,
     name: String,
     outbox: Outbox,
+    watching: bool,
 }
 
 struct Hub {
     store: Store,
+    rooms: BTreeMap<String, usize>,
     peers: BTreeMap<u64, Peer>,
     dropped: Vec<u64>,
 }
 
-pub fn start(store: Store) -> std::io::Result<mpsc::Sender<Command>> {
+pub fn start(store: Store) -> Result<mpsc::Sender<Command>, Box<dyn std::error::Error>> {
     let (tx, mut rx) = mpsc::channel(256);
+    let mut hub = Hub::new(store)?;
     // The thread owns the connection. No SQLite calls run on the async executor.
     std::thread::Builder::new()
         .name("room-hub".into())
         .spawn(move || {
-            let mut hub = Hub {
-                store,
-                peers: BTreeMap::new(),
-                dropped: Vec::new(),
-            };
             while let Some(command) = rx.blocking_recv() {
                 hub.handle(command);
             }
@@ -45,6 +45,21 @@ pub fn start(store: Store) -> std::io::Result<mpsc::Sender<Command>> {
 }
 
 impl Hub {
+    fn new(store: Store) -> rusqlite::Result<Self> {
+        let mut rooms = BTreeMap::from([
+            ("general".into(), 0),
+            ("rust".into(), 0),
+            ("off-topic".into(), 0),
+        ]);
+        rooms.extend(store.rooms()?.into_iter().map(|name| (name, 0)));
+        Ok(Self {
+            store,
+            rooms,
+            peers: BTreeMap::new(),
+            dropped: Vec::new(),
+        })
+    }
+
     fn handle(&mut self, command: Command) {
         match command {
             Command::Join(id, join, outbox) => self.join(id, join, outbox),
@@ -64,8 +79,11 @@ impl Hub {
                 .drain(..)
                 .filter_map(|id| self.peers.remove(&id).map(|p| p.room))
                 .collect();
-            for room in rooms {
-                self.presence(&room);
+            if !rooms.is_empty() {
+                for room in rooms {
+                    self.presence(&room);
+                }
+                self.directory();
             }
         }
     }
@@ -77,6 +95,13 @@ impl Hub {
             .any(|p| p.room == room && p.name.eq_ignore_ascii_case(&name))
         {
             let _ = outbox.try_send(error("name_taken", "That name is in use in this room."));
+            return;
+        }
+        if self.rooms.len() >= MAX_ROOMS && !self.rooms.contains_key(&room) {
+            let _ = outbox.try_send(error(
+                "room_limit",
+                "The directory is full. Join an existing room.",
+            ));
             return;
         }
         let history = match self.store.page(&room, i64::MAX) {
@@ -98,14 +123,16 @@ impl Hub {
                     room: room.clone(),
                     name,
                     outbox,
+                    watching: false,
                 },
             );
             self.presence(&room);
+            self.directory();
         }
     }
 
     fn input(&mut self, id: u64, input: Input) -> rusqlite::Result<()> {
-        let Some(peer) = self.peers.get(&id) else {
+        let Some(peer) = self.peers.get_mut(&id) else {
             return Ok(());
         };
         match input {
@@ -116,11 +143,31 @@ impl Hub {
                     return Ok(());
                 }
                 let post = self.store.append(&peer.room, &peer.name, text)?;
-                self.broadcast(&peer.room.clone(), Event::Message { post }.encode());
+                let room = peer.room.clone();
+                self.broadcast(Event::Message { post }.encode(), |p| p.room == room);
             }
             Input::History { before } => {
                 let page = self.store.page(&peer.room, before)?;
                 self.reply(id, Event::History { page }.encode());
+            }
+            Input::Search { query } => {
+                let query = query.trim();
+                if query.is_empty() || query.chars().count() > 80 {
+                    self.reply(id, error("bad_query", "Search for 1–80 characters."));
+                    return Ok(());
+                }
+                let posts = self.store.search(&peer.room, query)?;
+                self.reply(id, Event::Results { query, posts }.encode());
+            }
+            Input::Typing => {
+                let (room, name) = (peer.room.clone(), peer.name.clone());
+                self.broadcast(Event::Typing { name: &name }.encode(), |p| {
+                    p.room == room && p.name != name
+                });
+            }
+            Input::WatchRooms => {
+                peer.watching = true;
+                self.reply(id, Event::Rooms { rooms: &self.rooms }.encode());
             }
         }
         Ok(())
@@ -140,12 +187,18 @@ impl Hub {
             .map(|p| p.name.as_str())
             .collect();
         names.sort_unstable();
-        self.broadcast(room, Event::Presence { names }.encode());
+        self.rooms.insert(room.to_owned(), names.len());
+        self.broadcast(Event::Presence { names }.encode(), |p| p.room == room);
     }
 
-    fn broadcast(&mut self, room: &str, body: Utf8Bytes) {
+    fn directory(&mut self) {
+        let body = Event::Rooms { rooms: &self.rooms }.encode();
+        self.broadcast(body, |p| p.watching);
+    }
+
+    fn broadcast(&mut self, body: Utf8Bytes, matches: impl Fn(&Peer) -> bool) {
         for (&id, peer) in &self.peers {
-            if peer.room == room && peer.outbox.try_send(body.clone()).is_err() {
+            if matches(peer) && peer.outbox.try_send(body.clone()).is_err() {
                 self.dropped.push(id);
             }
         }

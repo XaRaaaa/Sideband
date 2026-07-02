@@ -209,3 +209,36 @@ fn storage_error(err: rusqlite::Error) -> Utf8Bytes {
     tracing::error!(%err, "history unavailable");
     error("storage", "Could not access room history.")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_full_outbox_evicts_only_its_owner_and_revises_presence() {
+        let mut hub = Hub::new(Store::open(":memory:").unwrap()).unwrap();
+        let (fast, mut inbox) = mpsc::channel(8);
+        let (slow, _stalled) = mpsc::channel(2);
+        for (id, name, sender) in [(1, "fast", fast), (2, "slow", slow)] {
+            let join = Join {
+                room: "general".into(),
+                name: name.into(),
+            };
+            hub.handle(Command::Join(id, join, sender));
+        }
+        assert_eq!(hub.rooms["general"], 2);
+        hub.handle(Command::Input(
+            1,
+            Input::Say {
+                text: "hello".into(),
+            },
+        ));
+        assert_eq!(hub.rooms["general"], 1);
+        assert!(!hub.peers.contains_key(&2));
+        let events: Vec<serde_json::Value> = std::iter::from_fn(|| inbox.try_recv().ok())
+            .map(|json| serde_json::from_str(&json).unwrap())
+            .collect();
+        assert_eq!(events[3]["text"], "hello");
+        assert_eq!(events[4]["names"], serde_json::json!(["fast"]));
+    }
+}

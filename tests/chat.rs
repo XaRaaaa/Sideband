@@ -188,3 +188,24 @@ async fn typing_is_transient_and_search_is_literal_and_local() {
     say(&mut speaker, "end").await;
     next(&mut speaker, "message").await;
 }
+
+#[tokio::test]
+async fn reject_cross_host_origins_and_invalid_names_before_upgrade() {
+    use tokio_tungstenite::tungstenite::{Error, client::IntoClientRequest};
+
+    let addr = serve().await;
+    for (name, origin, status) in [
+        ("kit", "https://elsewhere.example", 403),
+        ("kit", "null", 403),
+        ("bad%20name", &format!("http://{addr}"), 400),
+    ] {
+        let mut req = format!("ws://{addr}/ws?room=general&name={name}")
+            .into_client_request()
+            .unwrap();
+        req.headers_mut().insert("Origin", origin.parse().unwrap());
+        let Error::Http(resp) = connect_async(req).await.unwrap_err() else {
+            panic!("expected HTTP response");
+        };
+        assert_eq!(resp.status(), status);
+    }
+}

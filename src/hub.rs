@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use axum::extract::ws::Utf8Bytes;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 
 use crate::protocol::{Event, Input, Join, error};
 use crate::store::Store;
@@ -10,7 +10,15 @@ const MAX_ROOMS: usize = 128;
 
 type Outbox = mpsc::Sender<Utf8Bytes>;
 
+#[derive(serde::Serialize)]
+pub struct Health {
+    sessions: usize,
+    rooms: usize,
+    published: u64,
+}
+
 pub enum Command {
+    Health(oneshot::Sender<Health>),
     Join(u64, Join, Outbox),
     Input(u64, Input),
     Leave(u64),
@@ -28,9 +36,13 @@ struct Hub {
     rooms: BTreeMap<String, usize>,
     peers: BTreeMap<u64, Peer>,
     dropped: Vec<u64>,
+    published: u64,
 }
 
-pub fn start(store: Store) -> Result<mpsc::Sender<Command>, Box<dyn std::error::Error>> {
+pub fn start(
+    store: Store,
+    done: oneshot::Sender<()>,
+) -> Result<mpsc::Sender<Command>, Box<dyn std::error::Error + Send + Sync>> {
     let (tx, mut rx) = mpsc::channel(256);
     let mut hub = Hub::new(store)?;
     // The thread owns the connection. No SQLite calls run on the async executor.
@@ -40,6 +52,8 @@ pub fn start(store: Store) -> Result<mpsc::Sender<Command>, Box<dyn std::error::
             while let Some(command) = rx.blocking_recv() {
                 hub.handle(command);
             }
+            drop(hub);
+            let _ = done.send(());
         })?;
     Ok(tx)
 }
@@ -57,11 +71,19 @@ impl Hub {
             rooms,
             peers: BTreeMap::new(),
             dropped: Vec::new(),
+            published: 0,
         })
     }
 
     fn handle(&mut self, command: Command) {
         match command {
+            Command::Health(reply) => {
+                let _ = reply.send(Health {
+                    sessions: self.peers.len(),
+                    rooms: self.rooms.len(),
+                    published: self.published,
+                });
+            }
             Command::Join(id, join, outbox) => self.join(id, join, outbox),
             Command::Input(id, input) => {
                 if let Err(err) = self.input(id, input) {
@@ -143,6 +165,7 @@ impl Hub {
                     return Ok(());
                 }
                 let post = self.store.append(&peer.room, &peer.name, text)?;
+                self.published += 1;
                 let room = peer.room.clone();
                 self.broadcast(Event::Message { post }.encode(), |p| p.room == room);
             }

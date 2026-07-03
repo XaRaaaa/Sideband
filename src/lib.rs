@@ -3,16 +3,20 @@ mod protocol;
 mod session;
 mod store;
 
-use std::{path::Path, sync::Arc};
+use std::{path::Path, sync::Arc, time::Duration};
 
 use axum::{
-    Router,
+    Json, Router,
     extract::{Query, State, WebSocketUpgrade},
     http::{HeaderMap, StatusCode, Uri, header},
     response::Response,
     routing::get,
 };
-use tokio::sync::{Semaphore, mpsc};
+use tokio::{
+    net::TcpListener,
+    sync::{Semaphore, mpsc, oneshot, watch},
+    time::timeout,
+};
 
 use hub::Command;
 use protocol::Join;
@@ -21,18 +25,51 @@ use protocol::Join;
 struct Server {
     hub: mpsc::Sender<Command>,
     slots: Arc<Semaphore>,
+    shutdown: watch::Receiver<()>,
 }
 
-pub fn router(database: impl AsRef<Path>) -> Result<Router, Box<dyn std::error::Error>> {
+pub async fn serve(
+    listener: TcpListener,
+    database: impl AsRef<Path>,
+    shutdown: impl Future<Output = ()> + Send + 'static,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let store = store::Store::open(database)?;
+    let (stop, shutdown_rx) = watch::channel(());
+    let (done, drained) = oneshot::channel();
     let server = Server {
-        hub: hub::start(store)?,
+        hub: hub::start(store, done)?,
         slots: Arc::new(Semaphore::new(256)),
+        shutdown: shutdown_rx,
     };
-    Ok(Router::new()
-        .route("/healthz", get(|| async { "ok\n" }))
+    let app = Router::new()
+        .route("/healthz", get(health))
         .route("/ws", get(upgrade))
-        .with_state(server))
+        .with_state(server);
+
+    tracing::info!(addr = %listener.local_addr()?, "listening");
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async move {
+            shutdown.await;
+            tracing::info!("closing sockets");
+            let _ = stop.send(());
+        })
+        .await?;
+    // Upgrades outlive the HTTP server. All senders are gone once their
+    // sessions have sent Leave, and the worker exits after the last command.
+    drained.await?;
+    Ok(())
+}
+
+async fn health(State(server): State<Server>) -> Result<Json<hub::Health>, StatusCode> {
+    let (tx, rx) = oneshot::channel();
+    let check = async {
+        server.hub.send(Command::Health(tx)).await.ok()?;
+        rx.await.ok()
+    };
+    match timeout(Duration::from_secs(2), check).await {
+        Ok(Some(health)) => Ok(Json(health)),
+        _ => Err(StatusCode::SERVICE_UNAVAILABLE),
+    }
 }
 
 async fn upgrade(
@@ -55,7 +92,7 @@ async fn upgrade(
         .max_frame_size(16 * 1024)
         .on_upgrade(move |socket| async move {
             let _slot = slot;
-            session::run(socket, join, server.hub).await;
+            session::run(socket, join, server.hub, server.shutdown).await;
         }))
 }
 

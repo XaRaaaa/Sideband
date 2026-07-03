@@ -6,7 +6,7 @@ use std::{
 
 use axum::extract::ws::{Message, WebSocket};
 use tokio::{
-    sync::mpsc,
+    sync::{mpsc, watch},
     time::{Instant, MissedTickBehavior, interval_at, timeout},
 };
 
@@ -40,7 +40,12 @@ impl RateLimit {
     }
 }
 
-pub async fn run(mut socket: WebSocket, join: Join, hub: mpsc::Sender<Command>) {
+pub async fn run(
+    mut socket: WebSocket,
+    join: Join,
+    hub: mpsc::Sender<Command>,
+    mut shutdown: watch::Receiver<()>,
+) {
     static NEXT_ID: AtomicU64 = AtomicU64::new(1);
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     let (tx, mut rx) = mpsc::channel(64);
@@ -55,6 +60,7 @@ pub async fn run(mut socket: WebSocket, join: Join, hub: mpsc::Sender<Command>) 
 
     loop {
         let frame = tokio::select! {
+            _ = shutdown.changed() => break,
             _ = interval.tick() => {
                 if awaiting_pong {
                     break;

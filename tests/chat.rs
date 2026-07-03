@@ -13,7 +13,11 @@ type Client = WebSocketStream<MaybeTlsStream<TcpStream>>;
 async fn serve() -> SocketAddr {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
-    tokio::spawn(axum::serve(listener, sideband::router(":memory:").unwrap()).into_future());
+    tokio::spawn(sideband::serve(
+        listener,
+        ":memory:",
+        std::future::pending(),
+    ));
     addr
 }
 
@@ -207,5 +211,38 @@ async fn reject_cross_host_origins_and_invalid_names_before_upgrade() {
             panic!("expected HTTP response");
         };
         assert_eq!(resp.status(), status);
+    }
+}
+
+#[tokio::test]
+async fn shutdown_closes_existing_sockets_and_history_survives_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("chat.db");
+    let mut post = Value::Null;
+    for run in 1..=2 {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (stop, signal) = tokio::sync::oneshot::channel();
+        let task = tokio::spawn(sideband::serve(listener, db.clone(), async move {
+            signal.await.unwrap();
+        }));
+
+        let mut client = open(addr, "Sam", "museum").await;
+        let welcome = next(&mut client, "welcome").await;
+        next(&mut client, "presence").await;
+        if run == 1 {
+            say(&mut client, "keep this").await;
+            post = next(&mut client, "message").await;
+            post.as_object_mut().unwrap().remove("type");
+        } else {
+            assert_eq!(welcome["history"]["posts"], json!([post]));
+        }
+        stop.send(()).unwrap();
+        timeout(Duration::from_secs(3), task)
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert!(matches!(client.next().await, Some(Ok(Message::Close(_)))));
     }
 }

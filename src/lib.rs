@@ -2,6 +2,7 @@ mod hub;
 mod protocol;
 mod session;
 mod store;
+mod web;
 
 use std::{path::Path, sync::Arc, time::Duration};
 
@@ -42,6 +43,7 @@ pub async fn serve(
         shutdown: shutdown_rx,
     };
     let app = Router::new()
+        .merge(web::routes())
         .route("/healthz", get(health))
         .route("/ws", get(upgrade))
         .with_state(server);

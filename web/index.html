@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#192333">
+  <title>Sideband</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="preload" as="font" type="font/woff2" href="/dm-sans.woff2" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <svg width="0" height="0" class="symbols" aria-hidden="true">
+    <symbol id="hash" viewBox="0 0 24 24"><path d="M10 3 6 21M18 3l-4 18M4 8h17M3 16h17"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></symbol>
+    <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5a3.5 3.5 0 0 1 0 6m2 3a6 6 0 0 1 3.5 5"/></symbol>
+    <symbol id="pen" viewBox="0 0 24 24"><path d="m4 15 12-12a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1zM14 5l5 5"/></symbol>
+    <symbol id="link" viewBox="0 0 24 24"><path d="m9 15 6-6m-2-3 2-2a4 4 0 1 1 6 6l-4 4a4 4 0 0 1-5 .5m-1 3.5-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 5-.5"/></symbol>
+    <symbol id="plane" viewBox="0 0 24 24"><path d="M21.5 2.5 3 10l7.5 3.5L14 21zM10.5 13.5l11-11"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></symbol>
+    <symbol id="fox" viewBox="0 0 40 40">
+      <path fill="#fff0cf" d="m3 7 11 5h12l11-5-3 13 2 5-11 7-5 3-5-3-11-7 2-5z"/>
+      <path fill="#ac4b27" d="m5 8 8 6-6 5zm30 0-8 6 6 5z"/>
+      <path fill="#ef702f" d="m4 24 4-10 8-4h8l8 4 4 10-5-2-6 2-5 8-5-8-6-2z"/>
+      <path fill="#1a2434" d="M17 29h6l-3 4z"/>
+      <path stroke="#1a2434" stroke-width="2.6" stroke-linecap="round" d="M13 21v1m14-1v1"/>
+    </symbol>
+  </svg>
+
+  <div id="shade"></div>
+  <aside id="sidebar" aria-label="Chat navigation">
+    <div class="brand">
+      <img src="/mark.svg" alt="" width="34" height="34">Sideband
+      <button class="icon mobile" id="dismiss" aria-label="Close menu"><svg><use href="#close"/></svg></button>
+    </div>
+    <div class="lists">
+      <section>
+        <h2>Rooms <button class="icon" id="add" aria-label="New room" title="New room"><svg><use href="#plus"/></svg></button></h2>
+        <nav aria-label="Rooms" id="rooms"></nav>
+      </section>
+      <section>
+        <h2>In this room <span id="count"></span></h2>
+        <ul id="members"></ul>
+      </section>
+    </div>
+    <button id="profile" aria-label="Edit nickname" title="Edit nickname">
+      <span id="my-avatar"></span>
+      <span class="identity"><strong id="nickname"></strong><span id="status" role="status">Connecting</span></span>
+      <svg><use href="#pen"/></svg>
+    </button>
+  </aside>
+
+  <main>
+    <header>
+      <button id="menu-open" class="icon mobile" aria-label="Open menu"><svg><use href="#menu"/></svg></button>
+      <h1><svg><use href="#hash"/></svg><span class="room"></span></h1>
+      <span id="online"><svg><use href="#users"/></svg><span></span></span>
+      <div class="tools">
+        <button class="icon copy" aria-label="Copy room link" title="Copy room link"><svg><use href="#link"/></svg></button>
+      </div>
+    </header>
+    <div id="feed" tabindex="0" role="region" aria-label="Room history">
+      <button id="earlier" class="outline" hidden>Load earlier messages</button>
+      <div id="welcome">
+        <img src="/ridge.svg" alt="" width="560" height="266">
+        <h2>Welcome to #<span class="room"></span></h2>
+        <p>Send the first message or invite someone to join.</p>
+        <button class="outline copy"><svg><use href="#link"/></svg>Copy room link</button>
+      </div>
+      <div id="messages" role="log" aria-label="Messages"></div>
+    </div>
+    <footer>
+      <button id="latest" class="outline" hidden><svg><use href="#arrow"/></svg>New messages</button>
+      <div id="typing" role="status"></div>
+      <form id="composer">
+        <textarea id="text" rows="1" aria-label="Message" required></textarea>
+        <button id="send" type="submit" aria-label="Send message" disabled><svg><use href="#plane"/></svg></button>
+      </form>
+      <div class="hints"><span><b>Enter</b> to send <i>·</i> <b>Shift + Enter</b> for a new line</span><span id="length"></span></div>
+    </footer>
+  </main>
+  <dialog id="edit">
+    <form>
+      <button class="icon cancel" type="button" aria-label="Close"><svg><use href="#close"/></svg></button>
+      <h2></h2>
+      <label for="value"></label>
+      <input id="value" type="text" autocomplete="off" required spellcheck="false">
+      <p></p>
+      <button class="primary"></button>
+    </form>
+  </dialog>
+  <dialog id="share">
+    <button class="icon cancel" aria-label="Close"><svg><use href="#close"/></svg></button>
+    <h2>Room link</h2>
+    <input aria-label="Room link" readonly>
+  </dialog>
+  <div role="status" id="notice" hidden></div>
+</body>
+</html>

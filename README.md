@@ -1,7 +1,11 @@
 # Sideband
 
-A small, room-based WebSocket server in Rust. Run `cargo run` and connect with
-a WebSocket client such as [websocat](https://github.com/vi/websocat).
+A room-based WebSocket server with a browser client embedded in the binary.
+Run `cargo run`, open [localhost:3000](http://localhost:3000) in two tabs and
+send a message. Select your nickname to change it. The **+** next to Rooms
+creates or joins a room.
+
+You can also connect with [websocat](https://github.com/vi/websocat).
 
 ```sh
 websocat 'ws://127.0.0.1:3000/ws?room=general&name=kit'

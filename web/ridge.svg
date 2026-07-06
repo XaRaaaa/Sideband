@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 266" fill="none">
+  <defs>
+    <linearGradient id="dusk" x2="0" y2="1">
+      <stop stop-color="#ff9770"/><stop offset=".58" stop-color="#ffc383"/>
+      <stop offset="1" stop-color="#fff2bc"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#ffaf75"/><stop offset=".5" stop-color="#f28167"/><stop offset="1" stop-color="#9f6070"/>
+    </linearGradient>
+    <path id="fir" d="M0 0L-5 16l2-1-6 10 4-1-7 10 5-1-8 11 8-2-10 13 15-3v9h4v-9l15 3-10-13 8 2-8-11 5 1-7-10 4 1-6-10 2 1Z"/>
+    <g id="grove">
+      <use href="#fir" transform="translate(0 9) scale(.39)"/>
+      <use href="#fir" transform="translate(7) scale(.5)"/>
+      <use href="#fir" transform="translate(14 13) scale(.3)"/>
+      <use href="#fir" transform="translate(21 4) scale(.46)"/>
+      <use href="#fir" transform="translate(28 10) scale(.37)"/>
+      <use href="#fir" transform="translate(36 1) scale(.53)"/>
+    </g>
+    <g id="waves" stroke-linecap="round">
+      <path d="M0 0q-16-16 0-32" stroke-width="4.3"/>
+      <path d="M-8 8q-24-24 0-48" stroke-width="4.3"/>
+      <path d="M-17 16q-32-32 0-64" stroke-width="4.3"/>
+    </g>
+  </defs>
+  <!-- The horizon sits just below the upper edge of the water. -->
+  <path fill="url(#dusk)" d="M116 188V169a160 160 0 0 1 320 0v19Z"/>
+  <circle cx="253" cy="132" r="48" fill="#fff3bb"/>
+  <g fill="#fff3cc">
+    <path d="M78 96h19q5-8 17-8 7-16 23-12 6-12 20-12 18 0 23 15 16-3 22 10h31q4 1 4 4H126l-7 4H78Z"/>
+    <path d="M271 51h28q7-10 20-7 3-8 12-8 13 0 17 11h18l6 5H271Z"/>
+    <path d="M337 114h35l12-7h16q6-14 22-10 7-12 21-10 12 1 17 14 15-2 21 8h17l7 5Z"/>
+    <path d="M139 104h65v3h-65zm131-31h31v3h-31zm39 0h10v3h-10zm133 49h28v2h-28zm-354-17h23v3H88z"/>
+  </g>
+  <path d="M70 95h19m-41 10h16m418-16h13M202 34h16m-25 0h1m105 57h37m-154 25h50m-65 0h7" stroke="#ffaf76" stroke-width="3" stroke-linecap="round"/>
+  <g stroke="#283750" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8">
+    <path d="M185 53q6 0 10 6 1-6 10-9m11-9q5 0 7 4 2-5 7-6m-22 29q3-1 6 3 2-4 6-5"/>
+  </g>
+  <!-- Distant snowfields -->
+  <path fill="#e78a67" d="m70 172 73-53 16 5 25-18 22 15 7-1 29 21 13-8 8 1 40-27 20 7 28-16 39 42 19-3 56 50-364 11Z"/>
+  <path fill="#ffce91" d="m158 124 26-18 22 15 7-1 29 21-25-12-9 2-13-12 2 7-13-10-17 14 4-8zm130-6 15-11 20 7 28-16-8 16-19 9-15-5 4 8-11-12Z"/>
+  <path fill="#b36366" d="m121 157 18-10 14-2 26-18 9 7 11-2 46 30 27-14 16-4 41-27 32 15 26-13 46 65-254 10Z"/>
+  <path fill="#78516b" d="m65 158 63-52 19 13 13 18 17 3 13 12 19 5 27 15 34-3 24-12 17-4 29-19 16 5 24-19 16 4 36-12 50 60-135 21H192Z"/>
+  <path fill="#dd8070" d="m101 129 27-23 19 13 13 18 17 3 13 12-22-8-19-2-21-28 6 16-13-11zm227 14 12-9 16 5 24-19 16 4-17 2-16 17-12 4-10-7Z"/>
+  <path fill="#4b4966" d="m31 181 41-32 26-9 20 6 14-3 45 24 22-1 47 17 20-1 46-11 28-17 18 1 40-13 41-9 74 56H35Z"/>
+  <path fill="url(#lake)" d="M138 184h306l-98 51-86 21-97-26Z"/>
+  <path fill="#ffe6a1" d="M249 185h28l-4 3h-30zm-16 6h57l-10 3h-34zm14 7h33l-9 4h-34zm-19 9h58l-12 4h-35zm12 10h19l-10 3h-16zm-20 8h45l-7 3h-36zm36 8h18l-6 3h-17Z"/>
+  <path stroke="#ffa574" stroke-width="2.5" stroke-linecap="round" d="M180 194h40m86 9h31m-63 20h44m-63-7h24m-24 27h19m-82-39h35"/>
+  <!-- Relay tower -->
+  <g stroke="#24354e" stroke-linejoin="round">
+    <path d="m370 165 14-87 15 87m-10-51-12 15 17 15-24 20m26 0-21-21 18-15-14-14m5-34V62" stroke-width="3.4"/>
+    <path d="M376 100h16m-19 29h23m-18-43h12" stroke-width="4"/>
+    <path d="m378 106-51 64m63-64 44 49" stroke-width="1.3"/>
+  </g>
+  <path d="M377 99h15m-21 31h26" stroke="#f46340" stroke-width="4"/>
+  <circle cx="384" cy="63" r="8" fill="#fc572b" stroke="#fff3cb" stroke-width="2"/>
+  <g stroke="#f4572c">
+    <use href="#waves" transform="translate(372 79)"/>
+    <use href="#waves" transform="translate(396 79) scale(-1 1)"/>
+  </g>
+  <g fill="#293956">
+    <path d="M30 175l40-16 25-4 19 7 15 4 14 7 36 1 25 11 35 4-158 3zm274 15 32-18 12-7 28-7 36-2 50-20 36 45-62 16Z"/>
+    <use href="#grove" transform="translate(75 119) scale(1.3)"/>
+    <use href="#grove" transform="translate(167 151) scale(.8)"/>
+    <use href="#grove" transform="translate(130 148) scale(.8)"/>
+    <use href="#grove" transform="translate(407 131) scale(.8)"/>
+    <use href="#grove" transform="translate(314 158) scale(.55)"/>
+    <use href="#grove" transform="translate(447 107) scale(1.4)"/>
+  </g>
+  <g fill="#192b42">
+    <path d="m4 184 28 1 48-16 40 12 16 12 23 2 43 13-41 4 32 8 21 9 19 5-17 3 55 14 40-5-31-7 18-7 18-11 62-9-47-3 15-7 31-6 35-19 37-7 20-12 32 20 28 8h26l-13 6-37 4-44 18-39 7-20 9-41 6-24 13-51 6-31 2-67-7-39-13-45-6-35-15-37-6-32-9L4 184Z"/>
+    <use href="#fir" transform="translate(41 136) scale(.94)"/>
+    <use href="#fir" transform="translate(72 92) scale(1.6)"/>
+    <use href="#fir" transform="translate(99 121) scale(1.1)"/>
+    <use href="#fir" transform="translate(122 143) scale(.9)"/>
+    <use href="#fir" transform="translate(418 131) scale(1)"/>
+    <use href="#fir" transform="translate(451 108) scale(1.16)"/>
+    <use href="#fir" transform="translate(488 98) scale(1.65)"/>
+    <use href="#fir" transform="translate(519 137) scale(.94)"/>
+    <use href="#grove" transform="translate(352 175) scale(.9)"/>
+  </g>
+  <!-- Cabin and footpath -->
+  <path d="M133 195v-20l15-13h25l14 15v24Z" fill="#f58b54"/>
+  <path d="M148 160l-18 18h26l17-18Zm10 17 14-13 13 13v23h-27Z" fill="#24334a"/>
+  <path d="M129 178l17-17h28l15 17M144 166v-10" stroke="#172b41" stroke-width="4"/>
+  <path fill="#ffd58c" d="M164 179h6v7h-6zm9 0h6v7h-6zm-36 3h7v8h-7zm11 0h6v8h-6z"/>
+  <path d="m137 194 24-2 13 3 12 6 31 7-39 1-37-9-42-7Z" fill="#192b42"/>
+  <g fill="#0e2035">
+    <use href="#fir" transform="translate(92 143) scale(1.26)"/>
+    <use href="#fir" transform="translate(57 151) scale(.97)"/>
+    <use href="#fir" transform="translate(406 145) scale(1.25)"/>
+    <use href="#fir" transform="translate(467 130) scale(1.35)"/>
+    <path d="m25 196 69-2 42 16 31 6 34 18 38 10-37-3-67-18-23-2-39-17Zm302 45 53-21 49-14 47-22 48 6-67 20-69 18Z"/>
+  </g>
+</svg>

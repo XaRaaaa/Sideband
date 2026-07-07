@@ -52,7 +52,7 @@ let people = [];
 let rooms = {general: 0, rust: 0, 'off-topic': 0};
 
 function showRooms() {
-  const names = Object.keys(rooms);
+  const names = ['general', ...Object.keys(rooms).filter(key => key !== 'general')];
   if (!names.includes(room)) names.push(room);
   const links = names.map(key => {
     const link = element('a');
@@ -110,6 +110,7 @@ function message(post) {
 let posts = [];
 function append(post) {
   $('#welcome').hidden = true;
+  $('#beginning').hidden = !$('#earlier').hidden;
   const day = dateFormat.format(post.sent_at);
   if (!posts.length || dateFormat.format(posts.at(-1).sent_at) !== day) {
     log.append(element('div', 'day', day === dateFormat.format(new Date()) ? 'Today' : day));
@@ -124,6 +125,7 @@ function historyPage(page, older = false) {
   posts = [];
   log.replaceChildren();
   $('#welcome').hidden = list.length > 0;
+  $('#beginning').hidden = !list.length || page.more;
   $('#earlier').disabled = false;
   $('#earlier').hidden = !page.more;
   list.forEach(append);
@@ -166,6 +168,10 @@ function received(event) {
       break;
     case 'history':
       historyPage(event, true);
+      if (destination) jumpTo(destination);
+      break;
+    case 'results':
+      showResults(event);
       break;
     case 'message': {
       const mine = event.name === name;
@@ -183,6 +189,7 @@ function received(event) {
       break;
     }
     case 'error':
+      destination = null;
       pending = null;
       compose();
       $('#earlier').disabled = false;
@@ -218,6 +225,8 @@ function connected(value) {
 
 function connect() {
   clearTimeout(retryTimer);
+  destination = null;
+  $('#search').close();
   socket?.close();
   const target = location.hash.slice(1);
   const next = roomPattern.test(target) ? target : 'general';
@@ -344,6 +353,82 @@ document.querySelectorAll('.copy').forEach(button => {
     }
   };
 });
+
+const picker = $('#picker');
+for (const emoji of ['😀','😂','😊','😍','🥳','😅','🙃','😭','😎','🤔','😮','🫠',
+                     '👍','👎','👋','🙌','👏','🙏','❤️','🔥','🎉','🦀','🚀','✅']) {
+  const button = element('button', '', emoji);
+  button.type = 'button';
+  button.onclick = () => {
+    input.setRangeText(emoji, input.selectionStart, input.selectionEnd, 'end');
+    picker.hidePopover();
+    input.focus();
+    compose();
+  };
+  picker.append(button);
+}
+
+const search = $('#search');
+const query = $('#query');
+let debounce, destination;
+
+$('#find').onclick = () => {
+  query.value = '';
+  $('#matches').replaceChildren();
+  $('#summary').textContent = 'Search the last 1,000 messages in this room.';
+  search.showModal();
+};
+window.addEventListener('keydown', event => {
+  if (event.key !== '/' || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (document.querySelector('dialog[open]') || event.target === input) return;
+  event.preventDefault();
+  $('#find').click();
+});
+
+query.oninput = () => {
+  clearTimeout(debounce);
+  const text = query.value.trim();
+  $('#matches').replaceChildren();
+  $('#summary').textContent = text ? 'Searching…' : 'Search the last 1,000 messages in this room.';
+  if (text) debounce = setTimeout(() => {
+    if (search.open && !send({type: 'search', query: text})) {
+      $('#summary').textContent = 'Waiting for a connection.';
+    }
+  }, 300);
+};
+
+function showResults(event) {
+  if (!search.open || query.value.trim() !== event.query) return;
+  const n = event.posts.length;
+  $('#summary').textContent = n === 0 ? 'No messages found.' : n === 25 ? 'Latest 25 matches' :
+    n === 1 ? '1 match' : n + ' matches';
+  $('#matches').replaceChildren(...event.posts.map(post => {
+    const hit = element('button');
+    hit.append(element('strong', '', post.name), element('time', '', dateFormat.format(post.sent_at)));
+    const start = Math.max(0, post.text.toLowerCase().indexOf(event.query.toLowerCase()) - 50);
+    hit.append(element('span', '', (start ? '…' : '') + post.text.slice(start, start + 180)));
+    hit.onclick = () => {
+      search.close();
+      jumpTo(post.id);
+    };
+    return hit;
+  }));
+}
+
+function jumpTo(id) {
+  destination = null;
+  const row = document.getElementById('post-' + id);
+  if (row) {
+    row.scrollIntoView({block: 'center'});
+    row.animate([{backgroundColor: '#ffe0c5'}, {backgroundColor: 'transparent'}], 2400);
+  } else if (!$('#earlier').hidden) {
+    destination = id;
+    // Pace older-page requests within the same command budget as chat.
+    setTimeout(() => { if (destination === id) $('#earlier').click(); }, 320);
+  } else {
+    notify('That message is no longer in the room history.');
+  }
+}
 
 window.addEventListener('hashchange', connect);
 window.addEventListener('online', () => { if (!ready) connect(); });

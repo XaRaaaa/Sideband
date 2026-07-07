@@ -217,3 +217,34 @@ dialog .primary { width: 100% }
   article { gap: 10px }
   article .avatar { width: 32px; height: 32px }
 }
+
+#feed:has(#welcome[hidden]) { display: flex; flex-direction: column }
+#messages, #earlier { flex-shrink: 0 }
+#beginning { margin: auto auto 0; padding: 35px 0 10px; color: var(--soft); text-align: center; font-size: 14px; font-weight: 580; overflow-wrap: anywhere }
+#beginning p { margin-top: 10px }
+#find { padding: 0 9px 0 12px; border: 1px solid #dfe0df; border-radius: 9px; height: 36px; color: var(--soft); font-size: 13.5px; margin-right: 8px }
+#find:hover { border-color: #b9bdc2; background: white }
+#find svg:not(.symbols) { width: 17px; height: 17px }
+kbd { border: 1px solid #dedfe1; border-radius: 4px; font: 12px monospace; padding: 1px 5px; margin-left: 32px; background: white }
+#emoji { height: 40px; width: 32px }
+#emoji svg:not(.symbols) { width: 22px; height: 22px }
+#picker { margin: 0; position: fixed; inset: auto var(--pad) 130px auto; padding: 12px; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 6px 20px #13253b18 }
+#picker:popover-open { display: grid; grid-template-columns: repeat(6, 1fr) }
+#picker button { padding: 6px; font-size: 22px; border-radius: 6px }
+#picker button:hover { background: #f4f1ed }
+#search { width: min(520px, 95vw) }
+#search h2 { overflow-wrap: anywhere }
+#summary { margin-bottom: 0 }
+#matches { max-height: 46vh; overflow: auto; margin: 14px -8px 0 }
+#matches:empty { margin: 0 }
+#matches button { display: block; width: 100%; text-align: left; padding: 10px; border-radius: 8px }
+#matches button:hover { background: #f6f4f1 }
+#matches span { display: block; font-size: 14px; overflow-wrap: anywhere; margin-top: 4px }
+#matches time { margin-left: 10px; font-size: 12px; color: var(--soft) }
+@media (max-width: 900px) {
+  .tools { gap: 0 }
+  #find { padding: 0; border: none; margin: 0; width: 36px }
+  #find span, kbd { display: none }
+  #find svg:not(.symbols) { width: 20px; height: 20px }
+  #picker { bottom: 86px }
+}

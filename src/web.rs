@@ -8,6 +8,11 @@ pub fn routes() -> Router<super::Server> {
             "text/javascript",
             &include_bytes!("../web/app.js")[..],
         ),
+        (
+            "/inspector.js",
+            "text/javascript",
+            include_bytes!("../web/inspector.js"),
+        ),
         ("/style.css", "text/css", include_bytes!("../web/style.css")),
         (
             "/mark.svg",

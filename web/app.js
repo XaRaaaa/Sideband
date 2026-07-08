@@ -1,3 +1,5 @@
+import { record, reset } from './inspector.js';
+
 const $ = selector => document.querySelector(selector);
 const feed = $('#feed');
 const log = $('#messages');
@@ -208,7 +210,9 @@ function received(event) {
 
 function send(event) {
   if (!ready || socket.readyState !== WebSocket.OPEN) return false;
-  socket.send(JSON.stringify(event));
+  const raw = JSON.stringify(event);
+  socket.send(raw);
+  record('sent', event, raw);
   return true;
 }
 
@@ -247,7 +251,13 @@ function connect() {
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   url.search = new URLSearchParams({name, room});
   const ws = socket = new WebSocket(url);
-  ws.onmessage = e => { if (ws === socket) received(JSON.parse(e.data)); };
+  reset(url.href);
+  ws.onmessage = e => {
+    if (ws !== socket) return;
+    const event = JSON.parse(e.data);
+    record('received', event, e.data);
+    received(event);
+  };
   ws.onclose = () => {
     if (ws !== socket) return;
     connected(false);

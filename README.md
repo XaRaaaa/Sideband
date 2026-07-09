@@ -30,3 +30,15 @@ If `history.more` is true, send `{"type":"history","before":42}` with your oldes
 message ID. The cursor is exclusive. Sideband keeps the latest 1,000 messages per
 room in `sideband.db`. Change the path with `SIDEBAND_DB` or use `:memory:` for
 a disposable session.
+
+## Check fan-out
+
+```sh
+cargo run --release --example fanout -- 64
+```
+
+This starts a second server on a random loopback port with a temporary on-disk
+database. Eight clients publish together for twelve rounds. The check compares
+every client's transcript, including the senders' own echoes, then shuts the
+server down. The timer covers sending each burst through reading and decoding
+its last copy. Use 8–128 sockets.

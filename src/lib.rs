@@ -12,6 +12,7 @@ use axum::{
     http::{HeaderMap, StatusCode, Uri, header},
     response::Response,
     routing::get,
+    serve::ListenerExt,
 };
 use tokio::{
     net::TcpListener,
@@ -49,6 +50,11 @@ pub async fn serve(
         .with_state(server);
 
     tracing::info!(addr = %listener.local_addr()?, "listening");
+    let listener = listener.tap_io(|stream| {
+        if let Err(err) = stream.set_nodelay(true) {
+            tracing::warn!(%err, "could not enable TCP_NODELAY");
+        }
+    });
     axum::serve(listener, app)
         .with_graceful_shutdown(async move {
             shutdown.await;

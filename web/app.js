@@ -62,7 +62,7 @@ function showRooms() {
     link.title = '#' + key;
     link.append(icon('hash'), element('span', '', key));
     if (key === room) link.setAttribute('aria-current', 'page');
-    if (rooms[key]) link.append(element('small', '', rooms[key]));
+    if (Object.hasOwn(rooms, key) && rooms[key]) link.append(element('small', '', rooms[key]));
     link.onclick = () => menu(false);
     return link;
   });
@@ -119,6 +119,16 @@ function append(post) {
   }
   posts.push(post);
   log.append(message(post));
+
+  // Bound the live transcript to the same window as the database.
+  if (posts.length > 1000) {
+    const expired = document.getElementById('post-' + posts.shift().id);
+    const heading = expired.previousElementSibling;
+    expired.remove();
+    if (heading.nextElementSibling.classList.contains('day')) heading.remove();
+    $('#earlier').hidden = true;
+    $('#beginning').hidden = false;
+  }
 }
 
 function historyPage(page, older = false) {
@@ -153,6 +163,7 @@ function received(event) {
       sessionStorage.setItem('name', name);
       retry = 500;
       connected(true);
+      showTyping();
       historyPage(event.history);
       send({type: 'watch_rooms'});
       break;
@@ -262,6 +273,7 @@ function connect() {
     if (ws !== socket) return;
     connected(false);
     $('#status').textContent = 'Reconnecting…';
+    $('#typing').textContent = 'Disconnected. Reconnecting…';
     retryTimer = setTimeout(connect, retry + Math.random() * 250);
     retry = Math.min(retry * 2, 12000);
   };
@@ -274,6 +286,7 @@ function compose() {
   $('#send').disabled = !ready || !!pending || length > 2000 || !input.value.trim();
   $('#length').textContent = length + ' / 2000';
   $('#length').classList.toggle('invalid', length > 2000);
+  $('#typing').hidden = length > 2000;
   if (length) sessionStorage.setItem('draft:' + room, input.value);
   else sessionStorage.removeItem('draft:' + room);
 }

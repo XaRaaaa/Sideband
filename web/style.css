@@ -174,7 +174,7 @@ textarea {
   line-height: 22px; min-width: 0; max-height: min(180px, 27vh);
 }
 textarea:focus-visible { outline: none }
-textarea::placeholder { color: #858b95 }
+textarea::placeholder { color: #858b95; white-space: nowrap; text-overflow: ellipsis }
 #send { width: 40px; height: 40px; border-radius: 10px }
 #send:disabled { background: #f4794a }
 .hints { display: flex; align-items: center; justify-content: space-between; padding: 10px 5px 0; font-size: 12px; color: #858b95 }
@@ -210,6 +210,8 @@ dialog .primary { width: 100% }
   #online { display: none }
   footer { padding: 0 12px max(14px, env(safe-area-inset-bottom)) }
   .hints { display: none }
+  .hints:has(.invalid) { display: flex; justify-content: end }
+  .hints:has(.invalid) span:first-child { display: none }
   #composer { padding: 8px 9px 8px 14px; gap: 5px }
   textarea { font-size: 16px }
   #welcome p { font-size: 15px; max-width: 290px }

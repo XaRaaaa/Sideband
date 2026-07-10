@@ -246,3 +246,40 @@ async fn shutdown_closes_existing_sockets_and_history_survives_restart() {
         assert!(matches!(client.next().await, Some(Ok(Message::Close(_)))));
     }
 }
+
+#[tokio::test]
+async fn failed_writes_are_not_echoed_or_broadcast() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("failure.db");
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let (stop, signal) = tokio::sync::oneshot::channel();
+    let server = tokio::spawn(sideband::serve(listener, path.clone(), async {
+        let _ = signal.await;
+    }));
+    let mut writer = join(addr, "writer", "general").await;
+    let mut reader = join(addr, "reader", "general").await;
+    next(&mut writer, "presence").await;
+
+    let db = rusqlite::Connection::open(path).unwrap();
+    db.execute_batch(
+        "CREATE TRIGGER reject_post AFTER INSERT ON posts
+         BEGIN SELECT RAISE(ABORT, 'test rollback'); END;",
+    )
+    .unwrap();
+    say(&mut writer, "rolled back").await;
+    assert_eq!(next(&mut writer, "error").await["code"], "storage");
+    db.execute_batch("DROP TRIGGER reject_post").unwrap();
+
+    say(&mut writer, "committed").await;
+    for client in [&mut reader, &mut writer] {
+        let message = next(client, "message").await;
+        assert_eq!(message["text"], "committed");
+    }
+    let mut late = open(addr, "late", "general").await;
+    let welcome = next(&mut late, "welcome").await;
+    assert_eq!(welcome["history"]["posts"].as_array().unwrap().len(), 1);
+    assert_eq!(welcome["history"]["posts"][0]["text"], "committed");
+    stop.send(()).unwrap();
+    server.await.unwrap().unwrap();
+}

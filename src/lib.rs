@@ -62,8 +62,7 @@ pub async fn serve(
             let _ = stop.send(());
         })
         .await?;
-    // Upgrades outlive the HTTP server. All senders are gone once their
-    // sessions have sent Leave, and the worker exits after the last command.
+    // Axum can finish before upgraded sockets send their final Leave.
     drained.await?;
     Ok(())
 }
@@ -74,10 +73,8 @@ async fn health(State(server): State<Server>) -> Result<Json<hub::Health>, Statu
         server.hub.send(Command::Health(tx)).await.ok()?;
         rx.await.ok()
     };
-    match timeout(Duration::from_secs(2), check).await {
-        Ok(Some(health)) => Ok(Json(health)),
-        _ => Err(StatusCode::SERVICE_UNAVAILABLE),
-    }
+    let health = timeout(Duration::from_secs(2), check).await.ok().flatten();
+    health.map(Json).ok_or(StatusCode::SERVICE_UNAVAILABLE)
 }
 
 async fn upgrade(

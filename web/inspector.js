@@ -43,7 +43,6 @@ export function record(direction, event, raw) {
   size.textContent = encoder.encode(raw).length + ' B';
   label.append(timestamp, event.type, size);
   entry.append(label);
-  // Keep a short preview even when a history page contains large messages.
   const preview = raw.length > 4096 ? raw.slice(0, 4096) + '…' : JSON.stringify(event, null, 2);
   const json = document.createElement('pre');
   json.textContent = preview;

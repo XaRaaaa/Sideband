@@ -109,6 +109,7 @@ function message(post) {
   return row;
 }
 
+const historyLimit = 1000;
 let posts = [];
 function append(post) {
   $('#welcome').hidden = true;
@@ -120,8 +121,7 @@ function append(post) {
   posts.push(post);
   log.append(message(post));
 
-  // Bound the live transcript to the same window as the database.
-  if (posts.length > 1000) {
+  if (posts.length > historyLimit) {
     const expired = document.getElementById('post-' + posts.shift().id);
     const heading = expired.previousElementSibling;
     expired.remove();
@@ -422,9 +422,9 @@ query.oninput = () => {
 
 function showResults(event) {
   if (!search.open || query.value.trim() !== event.query) return;
-  const n = event.posts.length;
-  $('#summary').textContent = n === 0 ? 'No messages found.' : n === 25 ? 'Latest 25 matches' :
-    n === 1 ? '1 match' : n + ' matches';
+  const count = event.posts.length;
+  const labels = {0: 'No messages found.', 1: '1 match', 25: 'Latest 25 matches'};
+  $('#summary').textContent = labels[count] ?? count + ' matches';
   $('#matches').replaceChildren(...event.posts.map(post => {
     const hit = element('button');
     hit.append(element('strong', '', post.name), element('time', '', dateFormat.format(post.sent_at)));
@@ -446,7 +446,7 @@ function jumpTo(id) {
     row.animate([{backgroundColor: '#ffe0c5'}, {backgroundColor: 'transparent'}], 2400);
   } else if (!$('#earlier').hidden) {
     destination = id;
-    // Pace older-page requests within the same command budget as chat.
+    // History requests count toward the 16 commands per four seconds.
     setTimeout(() => { if (destination === id) $('#earlier').click(); }, 320);
   } else {
     notify('That message is no longer in the room history.');

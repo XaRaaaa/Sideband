@@ -1,5 +1,5 @@
-//! Publish from eight sockets at once and check every receiver against the same
-//! ordered transcript. Uses a new on-disk database and a loopback listener.
+//! Run with `cargo run --release --example fanout -- 64`.
+//! Each round ends when the last client has read all eight posts.
 
 use std::{env, error::Error, net::SocketAddr, time::Duration};
 

@@ -35,7 +35,7 @@ struct Hub {
     store: Store,
     rooms: BTreeMap<String, usize>,
     peers: BTreeMap<u64, Peer>,
-    dropped: Vec<u64>,
+    disconnected: Vec<u64>,
     published: u64,
 }
 
@@ -45,7 +45,7 @@ pub fn start(
 ) -> Result<mpsc::Sender<Command>, Box<dyn std::error::Error + Send + Sync>> {
     let (tx, mut rx) = mpsc::channel(256);
     let mut hub = Hub::new(store)?;
-    // The thread owns the connection. No SQLite calls run on the async executor.
+    // SQLite can block, so keep it off the Tokio workers.
     std::thread::Builder::new()
         .name("room-hub".into())
         .spawn(move || {
@@ -70,7 +70,7 @@ impl Hub {
             store,
             rooms,
             peers: BTreeMap::new(),
-            dropped: Vec::new(),
+            disconnected: Vec::new(),
             published: 0,
         })
     }
@@ -90,14 +90,17 @@ impl Hub {
                     self.reply(id, storage_error(err));
                 }
             }
-            Command::Leave(id) => self.dropped.push(id),
+            Command::Leave(id) => self.disconnected.push(id),
         }
 
-        // A full outbox is a disconnect. Updating the roster can expose another
-        // slow reader, so drain the entire set before taking the next command.
-        while !self.dropped.is_empty() {
+        self.remove_disconnected();
+    }
+
+    fn remove_disconnected(&mut self) {
+        // A presence update can fill another peer's queue.
+        while !self.disconnected.is_empty() {
             let rooms: BTreeSet<_> = self
-                .dropped
+                .disconnected
                 .drain(..)
                 .filter_map(|id| self.peers.remove(&id).map(|p| p.room))
                 .collect();
@@ -198,7 +201,7 @@ impl Hub {
 
     fn reply(&mut self, id: u64, body: Utf8Bytes) {
         if self.peers[&id].outbox.try_send(body).is_err() {
-            self.dropped.push(id);
+            self.disconnected.push(id);
         }
     }
 
@@ -222,7 +225,7 @@ impl Hub {
     fn broadcast(&mut self, body: Utf8Bytes, matches: impl Fn(&Peer) -> bool) {
         for (&id, peer) in &self.peers {
             if matches(peer) && peer.outbox.try_send(body.clone()).is_err() {
-                self.dropped.push(id);
+                self.disconnected.push(id);
             }
         }
     }
